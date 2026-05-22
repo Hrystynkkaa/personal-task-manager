@@ -1,0 +1,22 @@
+{% extends 'tasks/base.html' %}
+
+{% block title %}{% if form.instance.pk %}Редагувати категорію{% else %}Створити категорію{% endif %}{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <h2>{% if form.instance.pk %}Редагувати{% else %}Створити{% endif %} категорію</h2>
+
+    <form method="post" class="task-form">
+        {% csrf_token %}
+
+        <div style="margin-bottom: 20px;">
+            {{ form.as_p }}
+        </div>
+
+        <div class="form-actions" style="display: flex; gap: 15px; flex-wrap: wrap;">
+            <button type="submit" class="btn-save" style="flex: 1; min-width: 120px;">Зберегти</button>
+            <a href="{% url 'category_list' %}" class="btn-cancel" style="flex: 1; min-width: 120px; text-align: center;">Скасувати</a>
+        </div>
+    </form>
+</div>
+{% endblock %}

@@ -1,0 +1,50 @@
+{% extends 'tasks/base.html' %}
+
+{% block title %}Категорії{% endblock %}
+
+{% block content %}
+<div style="margin-bottom: 20px; display: flex; flex-wrap: wrap; gap: 15px; justify-content: space-between; align-items: center;">
+    <h2 style="margin: 0;">Категорії</h2>
+    <a href="{% url 'category_create' %}" class="btn-save" style="display: inline-block; padding: 8px 16px; background: #1a73e8; color: white; text-decoration: none; border-radius: 4px;">+ Створити нову категорію</a>
+</div>
+
+<ul style="list-style: none; padding: 0;">
+    {% for category in categories %}
+        <li style="margin-bottom: 15px; padding: 15px; background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); display: flex; align-items: center; gap: 15px; flex-wrap: wrap;">
+
+            {% if category.color %}
+                <span style="display: inline-block; width: 24px; height: 24px; border-radius: 50%; background-color: {{ category.color }}; border: 1px solid #ddd; flex-shrink: 0;" title="{{ category.color }}"></span>
+            {% else %}
+                <span style="display: inline-block; width: 24px; height: 24px; border-radius: 50%; background-color: #3788d8; border: 1px solid #ddd; flex-shrink: 0;" title="Стандартний колір"></span>
+            {% endif %}
+
+            <div style="flex-grow: 1; min-width: 200px;">
+                <strong style="font-size: 1.1em;">{{ category.name }}</strong>
+
+                <div style="color: #666; font-size: 0.85em; margin-top: 6px; display: flex; flex-wrap: wrap; gap: 10px; align-items: center;">
+                    <span style="white-space: nowrap;">🕒 {% if category.start_time %}{{ category.start_time|time:"H:i" }}{% else %}--:--{% endif %} - {% if category.end_time %}{{ category.end_time|time:"H:i" }}{% else %}--:--{% endif %}</span>
+
+                    {% with days=category.active_days_list %}
+                    <span style="display: flex; gap: 4px; flex-wrap: wrap;">
+                        <span style="background: {% if 0 in days %}#e8f0fe{% else %}#f1f3f4{% endif %}; color: {% if 0 in days %}#1a73e8{% else %}#9aa0a6{% endif %}; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; font-weight: {% if 0 in days %}bold{% else %}normal{% endif %};">Пн</span>
+                        <span style="background: {% if 1 in days %}#e8f0fe{% else %}#f1f3f4{% endif %}; color: {% if 1 in days %}#1a73e8{% else %}#9aa0a6{% endif %}; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; font-weight: {% if 1 in days %}bold{% else %}normal{% endif %};">Вт</span>
+                        <span style="background: {% if 2 in days %}#e8f0fe{% else %}#f1f3f4{% endif %}; color: {% if 2 in days %}#1a73e8{% else %}#9aa0a6{% endif %}; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; font-weight: {% if 2 in days %}bold{% else %}normal{% endif %};">Ср</span>
+                        <span style="background: {% if 3 in days %}#e8f0fe{% else %}#f1f3f4{% endif %}; color: {% if 3 in days %}#1a73e8{% else %}#9aa0a6{% endif %}; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; font-weight: {% if 3 in days %}bold{% else %}normal{% endif %};">Чт</span>
+                        <span style="background: {% if 4 in days %}#e8f0fe{% else %}#f1f3f4{% endif %}; color: {% if 4 in days %}#1a73e8{% else %}#9aa0a6{% endif %}; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; font-weight: {% if 4 in days %}bold{% else %}normal{% endif %};">Пт</span>
+                        <span style="background: {% if 5 in days %}#e8f0fe{% else %}#f1f3f4{% endif %}; color: {% if 5 in days %}#1a73e8{% else %}#9aa0a6{% endif %}; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; font-weight: {% if 5 in days %}bold{% else %}normal{% endif %};">Сб</span>
+                        <span style="background: {% if 6 in days %}#e8f0fe{% else %}#f1f3f4{% endif %}; color: {% if 6 in days %}#1a73e8{% else %}#9aa0a6{% endif %}; padding: 2px 6px; border-radius: 4px; font-size: 0.9em; font-weight: {% if 6 in days %}bold{% else %}normal{% endif %};">Нд</span>
+                    </span>
+                    {% endwith %}
+                </div>
+            </div>
+
+            <div style="display: flex; gap: 15px;">
+                <a href="{% url 'category_edit' category.pk %}" style="color: #f29900; text-decoration: none; font-weight: bold; font-size: 0.9em;">✏️ Редаг.</a>
+                <a href="{% url 'category_delete' category.pk %}" style="color: #d93025; text-decoration: none; font-weight: bold; font-size: 0.9em;">🗑 Видал.</a>
+            </div>
+        </li>
+    {% empty %}
+        <li style="color: #666; padding: 15px; background: white; border-radius: 8px; border: 1px dashed #ddd;">Категорій ще немає. Створіть першу!</li>
+    {% endfor %}
+</ul>
+{% endblock %}

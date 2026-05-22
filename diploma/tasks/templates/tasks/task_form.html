@@ -1,0 +1,336 @@
+{% extends 'tasks/base.html' %}
+
+{% block content %}
+<div class="form-container">
+    <h2>{% if form.instance.pk %}Редагувати завдання{% else %}Створити завдання{% endif %}</h2>
+
+    <form method="post" class="task-form" id="taskForm">
+        {% csrf_token %}
+        {% for field in form %}
+            <div class="form-field">
+                <label>{{ field.label }}:</label>
+
+                {% if field.name == "title" %}
+                    <input type="text" name="title" id="id_title" list="task_titles"
+                           value="{{ field.value|default:'' }}" class="form-control" required autocomplete="off">
+                    <datalist id="task_titles"></datalist>
+
+                {% elif field.name == "start_date" %}
+                    <input type="datetime-local" name="start_date" id="id_start_date"
+                           value="{{ formatted_start_date }}" class="form-control">
+
+                {% elif field.name == "due_date" %}
+                    <input type="datetime-local" name="due_date" id="id_due_date"
+                           value="{{ formatted_due_date }}" class="form-control" required>
+                    <div id="slot-loader" style="display:none; font-size: 0.8em; color: #1a73e8; margin-top: 5px;">🔄 Аналіз розкладу...</div>
+
+                {% elif field.name == "planned_duration" %}
+                    <input type="time" name="planned_duration" id="id_planned_duration"
+                           value="{{ duration_str }}" class="form-control" required>
+
+                {% else %}
+                    {{ field }}
+                    {% if field.name == 'category' %}
+                        <div style="margin-top: 5px;">
+                            <a href="{% url 'category_create' %}?next={{ request.path }}" class="add-cat-link">+ Створити нову категорію</a>
+                        </div>
+                    {% endif %}
+                {% endif %}
+
+                {% if field.name == 'planned_duration' %}
+                    <div id="prediction-box" style="display: none; margin-top: 8px; padding: 10px; border-radius: 6px; border-left: 4px solid #1a73e8; background: #f8f9fa;">
+                        <span id="prediction-text" style="font-size: 0.85em; font-weight: 500;"></span>
+                    </div>
+                {% endif %}
+                {{ field.errors }}
+            </div>
+        {% endfor %}
+
+        <div id="recommendation-box" style="display: none; margin-top: 15px; padding: 15px; border-radius: 8px; border: 1px solid #f29900; background-color: #fff8e1; color: #856404;">
+            <h4 style="margin-top: 0; font-size: 1em;">💡 Попередження:</h4>
+            <ul id="recommendation-list" style="font-size: 0.9em; padding-left: 20px; margin-bottom: 10px;"></ul>
+
+            <div id="suggested-slot-area" style="display:none; border-top: 1px solid #f29900; padding-top: 10px;">
+                <p style="font-size: 0.85em; margin-bottom: 8px; font-weight: bold;">Рекомендований час (у межах категорій):</p>
+                <div id="slot-buttons-container" style="display: flex; gap: 8px; flex-wrap: wrap;"></div>
+            </div>
+        </div>
+
+        <div style="margin: 20px 0; padding: 15px; background: #f8f9fa; border-left: 4px solid #1a73e8; border-radius: 6px;">
+            <label style="cursor: pointer; font-weight: bold; color: #1a73e8; display: flex; align-items: center; gap: 8px;">
+                <input type="checkbox" name="is_routine" id="is_routine_checkbox" style="width: 18px; height: 18px;">
+                🔄 Зробити це завдання постійною рутиною
+            </label>
+
+            <div id="routine_options" style="display: none; margin-top: 15px; border-top: 1px solid #ddd; padding-top: 15px;">
+                <p style="font-size: 0.85em; color: #666; margin-bottom: 10px;">Оберіть дні тижня, коли це повторюватиметься:</p>
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <label style="background: white; padding: 5px 10px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer;"><input type="checkbox" name="routine_days" value="0"> Пн</label>
+                    <label style="background: white; padding: 5px 10px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer;"><input type="checkbox" name="routine_days" value="1"> Вт</label>
+                    <label style="background: white; padding: 5px 10px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer;"><input type="checkbox" name="routine_days" value="2"> Ср</label>
+                    <label style="background: white; padding: 5px 10px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer;"><input type="checkbox" name="routine_days" value="3"> Чт</label>
+                    <label style="background: white; padding: 5px 10px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer;"><input type="checkbox" name="routine_days" value="4"> Пт</label>
+                    <label style="background: white; padding: 5px 10px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer;"><input type="checkbox" name="routine_days" value="5"> Сб</label>
+                    <label style="background: white; padding: 5px 10px; border-radius: 4px; border: 1px solid #ccc; cursor: pointer;"><input type="checkbox" name="routine_days" value="6"> Нд</label>
+                </div>
+            </div>
+        </div>
+        <div class="form-actions" style="margin-top: 20px;">
+            <button type="submit" id="btn-submit-task" class="btn-save">Зберегти</button>
+            <a href="{% url 'task_list' %}" class="btn-cancel">Назад</a>
+        </div>
+    </form>
+</div>
+
+<script>
+    const isRoutineCheckbox = document.getElementById('is_routine_checkbox');
+    if (isRoutineCheckbox) {
+        isRoutineCheckbox.addEventListener('change', function() {
+            document.getElementById('routine_options').style.display = this.checked ? 'block' : 'none';
+        });
+    }
+
+    const historyData = JSON.parse('{{ task_history|safe }}');
+
+    const titleInput = document.getElementById('id_title');
+    const startInput = document.getElementById('id_start_date');
+    const dueInput = document.getElementById('id_due_date');
+    const durationInput = document.getElementById('id_planned_duration');
+    const categorySelect = document.getElementById('id_category');
+    const prioritySelect = document.getElementById('id_priority');
+
+    const recBox = document.getElementById('recommendation-box');
+    const recList = document.getElementById('recommendation-list');
+    const slotArea = document.getElementById('suggested-slot-area');
+    const slotContainer = document.getElementById('slot-buttons-container');
+    const loader = document.getElementById('slot-loader');
+
+    function pad(n) { return n.toString().padStart(2, '0'); }
+
+    function toLocalISO(date) {
+        if (isNaN(date)) return "";
+        return `${date.getFullYear()}-${pad(date.getMonth() + 1)}-${pad(date.getDate())}T${pad(date.getHours())}:${pad(date.getMinutes())}`;
+    }
+
+    function parseDuration(durStr) {
+        if (!durStr) return 0;
+        const [h, m] = durStr.split(':').map(Number);
+        return (h * 3600 + m * 60) * 1000;
+    }
+
+    function formatDuration(ms) {
+        if (ms < 0) ms = 0;
+        const totalMins = Math.floor(ms / 60000);
+        const h = Math.floor(totalMins / 60);
+        const m = totalMins % 60;
+        return pad(h) + ":" + pad(m);
+    }
+
+    function setMinDates() {
+        const now = new Date();
+        const minStr = toLocalISO(now);
+        if(startInput) startInput.min = minStr;
+        if(dueInput) dueInput.min = minStr;
+    }
+
+    const datalist = document.getElementById('task_titles');
+    if (datalist && historyData) {
+        Object.keys(historyData).forEach(title => {
+            let option = document.createElement('option');
+            option.value = title;
+            datalist.appendChild(option);
+        });
+    }
+
+
+    function onStartChange() {
+        if (startInput.value && dueInput) {
+            dueInput.min = startInput.value;
+
+            if (dueInput.value && dueInput.value < startInput.value) {
+                dueInput.value = startInput.value;
+            }
+        }
+
+        if (startInput.value && durationInput.value) {
+            const start = new Date(startInput.value);
+            const durMs = parseDuration(durationInput.value);
+            dueInput.value = toLocalISO(new Date(start.getTime() + durMs));
+        } else if (startInput.value && dueInput.value) {
+            const start = new Date(startInput.value);
+            const due = new Date(dueInput.value);
+            if (due >= start) durationInput.value = formatDuration(due.getTime() - start.getTime());
+        }
+        runFullAnalysis();
+    }
+
+    function onDurationChange() {
+        if (startInput.value && durationInput.value) {
+            const start = new Date(startInput.value);
+            const durMs = parseDuration(durationInput.value);
+            dueInput.value = toLocalISO(new Date(start.getTime() + durMs));
+        } else if (dueInput.value && durationInput.value) {
+            const due = new Date(dueInput.value);
+            const durMs = parseDuration(durationInput.value);
+            startInput.value = toLocalISO(new Date(due.getTime() - durMs));
+        }
+        runFullAnalysis();
+    }
+
+    function onDueChange() {
+        if (startInput.value && dueInput.value) {
+            const start = new Date(startInput.value);
+            const due = new Date(dueInput.value);
+
+            if (due < start) {
+                dueInput.value = startInput.value;
+                durationInput.value = "00:00";
+            } else {
+                durationInput.value = formatDuration(due.getTime() - start.getTime());
+            }
+        } else if (durationInput.value && dueInput.value) {
+            const due = new Date(dueInput.value);
+            const durMs = parseDuration(durationInput.value);
+            startInput.value = toLocalISO(new Date(due.getTime() - durMs));
+        }
+        runFullAnalysis();
+    }
+
+    async function runFullAnalysis() {
+        const duration = durationInput ? durationInput.value : '';
+        const startDateStr = startInput ? startInput.value : '';
+        const dueDateStr = dueInput ? dueInput.value : '';
+        const categoryId = categorySelect ? categorySelect.value : '';
+
+        if(recBox) recBox.style.display = 'none';
+        if(slotArea) slotArea.style.display = 'none';
+        if(recList) recList.innerHTML = '';
+        if(slotContainer) slotContainer.innerHTML = '';
+
+        if (!duration || !startDateStr || !dueDateStr) return;
+
+        const now = new Date();
+        const startDate = new Date(startDateStr);
+        const dueDate = new Date(dueDateStr);
+        const [h, m] = duration.split(':').map(Number);
+
+        let needsWarning = false;
+
+        if (startDate < now) {
+            if(recList) recList.innerHTML += `<li>❌ Не можна планувати на минулий час!</li>`;
+            needsWarning = true;
+        }
+
+        if(loader) loader.style.display = 'block';
+        try {
+            const totalMins = (h * 60) + m;
+            const taskId = '{{ form.instance.pk|default:0 }}';
+            const response = await fetch(`/find-slot/?category_id=${categoryId}&duration=${totalMins}&user_start=${startDateStr}&user_due=${dueDateStr}&task_id=${taskId}`);
+            const data = await response.json();
+
+            if (categoryId && data.cat_start && data.cat_end) {
+                let [catStartH, catStartM] = data.cat_start.split(':').map(Number);
+                let [catEndH, catEndM] = data.cat_end.split(':').map(Number);
+
+                let catStartDt = new Date(startDate);
+                catStartDt.setHours(catStartH, catStartM, 0, 0);
+
+                let catEndDt = new Date(startDate);
+                catEndDt.setHours(catEndH, catEndM, 0, 0);
+
+                if (catEndH < catStartH) {
+                    if (startDate.getHours() < catEndH) {
+                        catStartDt.setDate(catStartDt.getDate() - 1);
+                    } else {
+                        catEndDt.setDate(catEndDt.getDate() + 1);
+                    }
+                }
+
+                let categoryError = false;
+
+                if (startDate < catStartDt) {
+                    if(recList) recList.innerHTML += `<li>🔔 <strong>Час початку</strong> раніше, ніж дозволено категорією (з ${data.cat_start}).</li>`;
+                    categoryError = true;
+                }
+
+                if (dueDate > catEndDt) {
+                    const dStr = pad(dueDate.getDate()) + "." + pad(dueDate.getMonth() + 1) + " " + pad(dueDate.getHours()) + ":" + pad(dueDate.getMinutes());
+                    if(recList) recList.innerHTML += `<li>🔔 <strong>Час закінчення (${dStr})</strong> пізніше, ніж дозволено категорією (до ${data.cat_end}).</li>`;
+                    categoryError = true;
+                }
+
+                if (categoryError) needsWarning = true;
+            }
+
+            if (data.conflict_task) {
+                if(recList) recList.innerHTML += `<li>🚨 На цей час уже заплановано завдання: <strong>"${data.conflict_task}"</strong>.</li>`;
+                needsWarning = true;
+            }
+
+            if (needsWarning && recBox) {
+                recBox.style.display = 'block';
+                if (data.slots && data.slots.length > 0 && slotArea) {
+                    slotArea.style.display = 'block';
+                    data.slots.forEach(slot => {
+                        const btn = document.createElement('button');
+                        btn.type = "button";
+                        btn.className = "btn-save";
+                        btn.style = "background: #1a73e8; font-size: 0.75em; width: auto; padding: 6px 12px; margin: 0 5px 5px 0; border: none; cursor: pointer; color: white; border-radius: 4px;";
+                        btn.innerText = slot.label;
+                        btn.onclick = () => {
+                            if(startInput) startInput.value = slot.start_val;
+                            if(dueInput) dueInput.value = slot.due_val;
+                            onDueChange();
+                        };
+                        if(slotContainer) slotContainer.appendChild(btn);
+                    });
+                }
+            }
+        } catch (e) { console.error("Error fetching slots:", e); }
+        if(loader) loader.style.display = 'none';
+
+        updatePrediction();
+    }
+
+    function updatePrediction() {
+        const title = titleInput ? titleInput.value : '';
+        const duration = durationInput ? durationInput.value : '';
+        const predictionBox = document.getElementById('prediction-box');
+        const predText = document.getElementById('prediction-text');
+
+        if (historyData[title] && duration && predictionBox && predText) {
+            const [h, m] = duration.split(':').map(Number);
+            const currentSec = (h * 3600) + (m * 60);
+            const avgSec = historyData[title].avg_seconds;
+            let prob = Math.round((currentSec / avgSec) * 100);
+            predictionBox.style.display = "block";
+            predText.innerHTML = `Ймовірність встигнути: <strong>${Math.min(prob, 100)}%</strong>`;
+        } else if (predictionBox) {
+            predictionBox.style.display = "none";
+        }
+    }
+
+    if(titleInput) {
+        titleInput.addEventListener('input', function() {
+            const val = this.value;
+            if (historyData[val]) {
+                const d = historyData[val];
+                if (d.duration && durationInput) durationInput.value = d.duration;
+                if (d.category && categorySelect) categorySelect.value = d.category;
+                if (prioritySelect && d.priority) prioritySelect.value = d.priority;
+                onDurationChange();
+            }
+        });
+    }
+
+    if(startInput) startInput.addEventListener('change', onStartChange);
+    if(durationInput) durationInput.addEventListener('change', onDurationChange);
+    if(dueInput) dueInput.addEventListener('change', onDueChange);
+    if(categorySelect) categorySelect.addEventListener('change', runFullAnalysis);
+
+    window.addEventListener('DOMContentLoaded', () => {
+        setMinDates();
+        runFullAnalysis();
+    });
+</script>
+{% endblock %}

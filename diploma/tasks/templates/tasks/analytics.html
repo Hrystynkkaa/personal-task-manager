@@ -1,0 +1,205 @@
+{% extends 'tasks/base.html' %}
+
+{% block title %}Розширена Аналітика - SmartTime{% endblock %}
+
+{% block content %}
+<style>
+    .analytics-header {
+        text-align: left;
+    }
+
+    .stats-grid {
+        display: grid;
+        grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+        gap: 20px;
+        margin-bottom: 30px;
+    }
+
+    .charts-flex-container {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 25px;
+        margin-bottom: 25px;
+    }
+
+    .chart-card {
+        background: white;
+        padding: 25px;
+        border-radius: var(--radius-md);
+        box-shadow: var(--shadow-md);
+        border: 1px solid var(--border-color);
+        box-sizing: border-box;
+    }
+
+    .chart-card-large {
+        flex: 2 1 400px;
+    }
+
+    .chart-card-small {
+        flex: 1 1 250px;
+    }
+
+    .chart-card-full {
+        max-width: 800px;
+        margin: 0 auto;
+        width: 100%;
+    }
+
+    @media (max-width: 768px) {
+        .analytics-header {
+            text-align: center;
+        }
+        .chart-card {
+            padding: 15px;
+        }
+        .chart-canvas-container {
+            height: 250px !important;
+        }
+        .stats-icon {
+            font-size: 2.2em !important;
+        }
+    }
+</style>
+
+<div class="analytics-header" style="margin-bottom: 30px;">
+    <h2 style="font-size: 2em; margin-bottom: 5px;">Аналітика та Інсайти 🧠</h2>
+    <p style="color: var(--text-muted);">Інтелектуальний аналіз вашого часу, трендів та точності планування.</p>
+</div>
+
+<div class="stats-grid">
+    <div class="chart-card" style="display: flex; align-items: center; gap: 20px;">
+        <div class="stats-icon" style="font-size: 3em; color: var(--success);">✅</div>
+        <div>
+            <h3 style="margin: 0; color: var(--text-muted); font-size: 0.85em; text-transform: uppercase;">Завдань виконано</h3>
+            <p style="font-size: 2em; font-weight: bold; color: var(--text-main); margin: 5px 0 0 0;">{{ total_completed }}</p>
+        </div>
+    </div>
+
+    <div class="chart-card" style="display: flex; align-items: center; gap: 20px;">
+        <div class="stats-icon" style="font-size: 3em; color: var(--primary);">⏱️</div>
+        <div>
+            <h3 style="margin: 0; color: var(--text-muted); font-size: 0.85em; text-transform: uppercase;">План vs Факт (Години)</h3>
+            <p style="font-size: 1.5em; font-weight: bold; color: var(--text-main); margin: 5px 0 0 0;">
+                <span style="color: var(--primary);">{{ planned_hours }}</span> / <span style="color: var(--warning);">{{ actual_hours }}</span>
+            </p>
+        </div>
+    </div>
+</div>
+
+<div class="charts-flex-container">
+    <div class="chart-card chart-card-large">
+        <h3 style="margin-top: 0; font-size: 1.1em;">Тренд продуктивності (7 днів) 📈</h3>
+        <p style="font-size: 0.85em; color: var(--text-muted); margin-bottom: 20px;">Скільки годин ви працювали щодня порівняно з планом.</p>
+        <div class="chart-canvas-container" style="position: relative; height: 300px; width: 100%;">
+            <canvas id="trendChart"></canvas>
+        </div>
+    </div>
+
+    <div class="chart-card chart-card-small">
+        <h3 style="margin-top: 0; font-size: 1.1em;">Найдовші завдання 🔥</h3>
+        <p style="font-size: 0.85em; color: var(--text-muted); margin-bottom: 20px;">Завдання, які зайняли найбільше часу.</p>
+        <div class="chart-canvas-container" style="position: relative; height: 300px; width: 100%;">
+            <canvas id="topTasksChart"></canvas>
+        </div>
+    </div>
+</div>
+
+<div class="chart-card chart-card-full">
+    <h3 style="margin-top: 0; font-size: 1.1em; text-align: center;">Радар точності планування 🎯</h3>
+    <p style="font-size: 0.85em; color: var(--text-muted); margin-bottom: 20px; text-align: center;">Чим ближчі точки, тим точніше ви оцінюєте час у цій категорії.</p>
+    <div class="chart-canvas-container" style="position: relative; height: 400px; width: 100%;">
+        <canvas id="radarChart"></canvas>
+    </div>
+</div>
+
+<script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+
+
+<script>
+    new Chart(document.getElementById('trendChart').getContext('2d'), {
+        type: 'line',
+        data: {
+            labels: JSON.parse('{{ daily_labels|safe }}'),
+            datasets: [
+                {
+                    label: 'Фактичний час (год)',
+                    data: JSON.parse('{{ daily_actual|safe }}'),
+                    borderColor: '#10B981',
+                    backgroundColor: 'rgba(16, 185, 129, 0.1)',
+                    borderWidth: 3,
+                    tension: 0.4,
+                    fill: true
+                },
+                {
+                    label: 'Запланований час (год)',
+                    data: JSON.parse('{{ daily_planned|safe }}'),
+                    borderColor: '#9CA3AF',
+                    borderDash: [5, 5],
+                    borderWidth: 2,
+                    tension: 0.4,
+                    fill: false
+                }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            interaction: { mode: 'index', intersect: false },
+            scales: { y: { beginAtZero: true, grid: { borderDash: [5, 5] } }, x: { grid: { display: false } } }
+        }
+    });
+
+    new Chart(document.getElementById('topTasksChart').getContext('2d'), {
+        type: 'bar',
+        data: {
+            labels: JSON.parse('{{ top_labels|safe }}'),
+            datasets: [{
+                label: 'Витрачено годин',
+                data: JSON.parse('{{ top_times|safe }}'),
+                backgroundColor: 'rgba(239, 68, 68, 0.8)',
+                borderRadius: 4,
+            }]
+        },
+        options: {
+            indexAxis: 'y', // Робить стовпчики горизонтальними
+            responsive: true, maintainAspectRatio: false,
+            plugins: { legend: { display: false } },
+            scales: { x: { beginAtZero: true, grid: { display: false } }, y: { grid: { display: false } } }
+        }
+    });
+
+    new Chart(document.getElementById('radarChart').getContext('2d'), {
+        type: 'radar',
+        data: {
+            labels: JSON.parse('{{ radar_labels|safe }}'),
+            datasets: [
+                {
+                    label: 'Реальність (Факт)',
+                    data: JSON.parse('{{ radar_actual|safe }}'),
+                    backgroundColor: 'rgba(79, 70, 229, 0.2)',
+                    borderColor: '#4F46E5',
+                    pointBackgroundColor: '#4F46E5',
+                    borderWidth: 2
+                },
+                {
+                    label: 'Очікування (План)',
+                    data: JSON.parse('{{ radar_planned|safe }}'),
+                    backgroundColor: 'rgba(245, 158, 11, 0.2)',
+                    borderColor: '#F59E0B',
+                    pointBackgroundColor: '#F59E0B',
+                    borderWidth: 2
+                }
+            ]
+        },
+        options: {
+            responsive: true, maintainAspectRatio: false,
+            scales: {
+                r: {
+                    angleLines: { color: 'rgba(0,0,0,0.1)' },
+                    grid: { color: 'rgba(0,0,0,0.1)' },
+                    pointLabels: { font: { size: 14, family: "'Inter', sans-serif" } }
+                }
+            }
+        }
+    });
+</script>
+{% endblock %}

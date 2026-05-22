@@ -1,0 +1,190 @@
+{% extends 'tasks/base.html' %}
+
+{% block title %}Мої завдання{% endblock %}
+
+{% block content %}
+<div class="header-actions" style="margin-bottom: 20px; display: flex; flex-direction: column; gap: 15px;">
+    <h2 style="margin: 0;">Мої завдання</h2>
+    <div class="nav-links" style="display: flex; flex-wrap: wrap; gap: 10px;">
+        <a href="{% url 'task_create' %}" class="btn-main">+ Створити завдання</a>
+        <a href="{% url 'category_list' %}" class="btn-secondary">Керування категоріями</a>
+        <a href="{% url 'export_tasks_csv' %}?category={{ selected_category }}&status={{ selected_status }}&priority={{ selected_priority }}&date_from={{ date_from }}&date_to={{ date_to }}" class="btn-outline">Експорт CSV</a>
+        <a href="{% url 'export_tasks_pdf' %}?category={{ selected_category }}&status={{ selected_status }}&priority={{ selected_priority }}&date_from={{ date_from }}&date_to={{ date_to }}" class="btn-outline">Експорт PDF</a>
+    </div>
+</div>
+
+<form method="get" class="filter-form" id="filterForm" style="flex-wrap: wrap;">
+    <div class="filter-group">
+        <label for="category">Категорія:</label>
+        <select name="category" id="category" onchange="this.form.submit()">
+            <option value="">Всі категорії</option>
+            {% for category in categories %}
+                <option value="{{ category.id }}" {% if category.id|stringformat:"s" == selected_category %}selected{% endif %}>
+                    {{ category.name }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="filter-group">
+        <label for="status">Статус:</label>
+        <select name="status" id="status" onchange="this.form.submit()">
+            <option value="all" {% if selected_status == 'all' %}selected{% endif %}>Всі завдання</option>
+            <option value="pending" {% if selected_status == 'pending' %}selected{% endif %}>В очікуванні</option>
+            <option value="overdue" {% if selected_status == 'overdue' %}selected{% endif %}>Прострочено ⚠️</option>
+            <option value="completed" {% if selected_status == 'completed' %}selected{% endif %}>Виконано</option>
+        </select>
+    </div>
+
+    <div class="filter-group">
+        <label for="priority">Пріоритет:</label>
+        <select name="priority" id="priority" onchange="this.form.submit()">
+            <option value="">Будь-який</option>
+            {% for value, label in priority_choices %}
+                <option value="{{ value }}" {% if value == selected_priority %}selected{% endif %}>
+                    {{ label }}
+                </option>
+            {% endfor %}
+        </select>
+    </div>
+
+    <div class="filter-group">
+        <label for="date_from">З:</label>
+        <input type="date" name="date_from" id="date_from" value="{{ date_from }}" onchange="this.form.submit()" style="padding: 4px; border-radius: 4px; border: 1px solid #ddd;">
+    </div>
+
+    <div class="filter-group">
+        <label for="date_to">По:</label>
+        <input type="date" name="date_to" id="date_to" value="{{ date_to }}" onchange="this.form.submit()" style="padding: 4px; border-radius: 4px; border: 1px solid #ddd;">
+    </div>
+
+    <a href="{% url 'task_list' %}" style="font-size: 0.85em; color: #666; text-decoration: none; margin-left: auto; width: 100%; text-align: right;">Скинути фільтри</a>
+</form>
+
+
+<div style="margin-bottom: 30px;">
+    <h3 style="margin-bottom: 15px; color: #1a73e8; display: flex; align-items: center; gap: 8px;">
+        🔄 Мої постійні рутини
+    </h3>
+    <ul style="list-style: none; padding: 0;">
+        {% for routine in routines %}
+            <li style="margin-bottom: 10px; padding: 15px; background: white; border-radius: 8px; box-shadow: 0 1px 3px rgba(0,0,0,0.1); border-left: 4px solid {% if routine.category and routine.category.color %}{{ routine.category.color }}{% else %}#1a73e8{% endif %}; display: flex; flex-direction: column; gap: 10px;">
+                <div>
+                    <strong style="font-size: 1.1em;">{{ routine.title }}</strong>
+                    <span style="color: #666; font-size: 0.9em; margin-left: 10px; white-space: nowrap;">
+                        (🕒 {{ routine.start_time|time:"H:i" }} - {{ routine.end_time|time:"H:i" }})
+                    </span>
+                </div>
+
+                <div style="font-size: 0.85em; color: #555;">
+                    <span style="font-weight: bold;">Дні:</span>
+                    {% with days=routine.active_days_list %}
+                        {% if 0 in days %}Пн {% endif %}
+                        {% if 1 in days %}Вт {% endif %}
+                        {% if 2 in days %}Ср {% endif %}
+                        {% if 3 in days %}Чт {% endif %}
+                        {% if 4 in days %}Пт {% endif %}
+                        {% if 5 in days %}Сб {% endif %}
+                        {% if 6 in days %}Нд {% endif %}
+                    {% endwith %}
+                </div>
+
+                <div style="display: flex; gap: 8px; flex-wrap: wrap;">
+                    <a href="{% url 'routine_edit' routine.pk %}" style="color: #1a73e8; font-weight: bold; text-decoration: none; background: #e8f0fe; padding: 6px 12px; border-radius: 6px; font-size: 0.9em;">✏️ Редагувати</a>
+                    <a href="{% url 'routine_delete' routine.pk %}" onclick="return confirm('Ви впевнені, що хочете повністю видалити цю рутину? Всі заплановані події зникнуть з календаря.')" style="color: #d93025; font-weight: bold; text-decoration: none; background: #fce8e6; padding: 6px 12px; border-radius: 6px; font-size: 0.9em;">🗑️ Видалити</a>
+                </div>
+            </li>
+        {% empty %}
+            <li style="color: #666; padding: 15px; background: white; border-radius: 8px; border: 1px dashed #ddd;">
+                Немає активних рутин. Ви можете створити рутину на сторінці додавання нового завдання!
+            </li>
+        {% endfor %}
+    </ul>
+</div>
+
+<form method="post" action="{% url 'bulk_delete' %}" id="bulkDeleteForm">
+    {% csrf_token %}
+
+    <div style="margin-bottom: 15px; display: flex; align-items: center; gap: 10px;">
+        <button type="submit" class="btn-delete" style="padding: 8px 15px; background: #d93025; color: white; border: none; border-radius: 4px; cursor: pointer; display: none;" id="bulkDeleteBtn" onclick="return confirm('Видалити вибрані завдання?')">
+            🗑️ Видалити вибрані
+        </button>
+    </div>
+
+    <div class="table-responsive" style="width: 100%; overflow-x: auto; -webkit-overflow-scrolling: touch; border-radius: var(--radius-md); box-shadow: var(--shadow-sm);">
+        <table class="task-table">
+            <thead>
+                <tr>
+                    <th style="width: 40px;"><input type="checkbox" id="selectAll"></th>
+                    <th>Назва</th>
+                    <th>Період виконання</th>
+                    <th>Статус</th>
+                    <th>Пріоритет</th>
+                    <th>Категорія</th>
+                    <th>Дії</th>
+                </tr>
+            </thead>
+            <tbody>
+                {% for task in tasks %}
+                <tr {% if task.status == 'completed' %}class="row-completed"{% elif task.is_overdue %}class="row-overdue"{% endif %}>
+                    <td><input type="checkbox" name="task_ids" value="{{ task.id }}" class="task-checkbox"></td>
+                    <td><strong>{{ task.title }}</strong></td>
+                    <td>
+                        {% if task.start_date %}
+                            <div style="font-size: 0.85em; color: #666; white-space: nowrap;">З: {{ task.start_date|date:"d.m H:i" }}</div>
+                        {% endif %}
+                        <div style="font-weight: 600; white-space: nowrap;">До: {{ task.due_date|date:"d.m H:i" }}</div>
+                    </td>
+                    <td>
+                        {% if task.status == 'completed' %}
+                            <span class="status-badge status-done">Виконано</span>
+                        {% elif task.is_overdue %}
+                            <span class="status-badge status-overdue">Прострочено</span>
+                        {% else %}
+                            <span class="status-badge status-pending">Очікує</span>
+                        {% endif %}
+                    </td>
+                    <td>
+                        <span class="priority-badge priority-{{ task.priority }}">
+                            {{ task.get_priority_display }}
+                        </span>
+                    </td>
+                    <td style="white-space: nowrap;">{{ task.category.name|default:"-" }}</td>
+                    <td style="white-space: nowrap;">
+                        {% if task.status != 'completed' %}
+                            <a href="{% url 'task_complete' task.pk %}" class="btn-done">✓</a>
+                        {% endif %}
+                        <a href="{% url 'task_edit' task.pk %}" class="btn-detail">✎</a>
+                        <a href="{% url 'task_delete' task.pk %}" class="btn-delete" onclick="return confirm('Видалити?')">🗑️</a>
+                    </td>
+                </tr>
+                {% empty %}
+                <tr><td colspan="7" style="text-align: center; padding: 20px;">Завдань ще немає.</td></tr>
+                {% endfor %}
+            </tbody>
+        </table>
+    </div>
+</form>
+
+<script>
+    const selectAll = document.getElementById('selectAll');
+    const checkboxes = document.querySelectorAll('.task-checkbox');
+    const deleteBtn = document.getElementById('bulkDeleteBtn');
+
+    // Функція показу/приховування кнопки видалення
+    function toggleDeleteBtn() {
+        const anyChecked = Array.from(checkboxes).some(cb => cb.checked);
+        deleteBtn.style.display = anyChecked ? 'block' : 'none';
+    }
+
+    selectAll.addEventListener('change', function() {
+        checkboxes.forEach(cb => cb.checked = selectAll.checked);
+        toggleDeleteBtn();
+    });
+
+    checkboxes.forEach(cb => {
+        cb.addEventListener('change', toggleDeleteBtn);
+    });
+</script>
+
+{% endblock %}

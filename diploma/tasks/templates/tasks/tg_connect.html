@@ -1,0 +1,14 @@
+{% extends 'tasks/base.html' %}
+{% block content %}
+<h2>Підключення Telegram 🤖</h2>
+<p style="color: gray; margin-bottom: 20px;">
+    Натисніть кнопку нижче, щоб автоматично синхронізувати ваш розклад із Telegram-ботом.
+</p>
+
+<a href="https://t.me/smarttime_assistant_bot?start={{ code }}"
+   class="btn btn-primary"
+   target="_blank"
+   style="display: inline-block; padding: 12px 24px; background-color: #0088cc; color: white; text-decoration: none; border-radius: 8px; font-weight: bold;">
+    🚀 Підключити Telegram
+</a>
+{% endblock %}
